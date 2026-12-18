@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: ci
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Install
+        run: set -o pipefail; npm install --no-audit --no-fund 2>&1 | tee /tmp/log-install.txt
+      - name: Typecheck
+        run: set -o pipefail; npm run typecheck 2>&1 | tee /tmp/log-typecheck.txt
+      - name: Unit + integration tests
+        run: set -o pipefail; npm test 2>&1 | tee /tmp/log-test.txt
+      - name: Build (GitHub Pages)
+        run: set -o pipefail; BASE_PATH=/engaz-tasks/ npm run build 2>&1 | tee /tmp/log-build.txt
+      - name: Verify build output
+        run: |
+          test -f dist/sw.js && test -f dist/manifest.webmanifest && test -f dist/index.html
+          grep -q '/engaz-tasks/' dist/index.html
+          echo "SW precache entries: $(grep -o '"\./' dist/sw.js | wc -l)"
+      - name: Save CI logs
+        if: always()
+        run: |
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          rm -rf /tmp/ci && mkdir /tmp/ci && cp /tmp/log-*.txt /tmp/ci/ 2>/dev/null || true
+          cd /tmp/ci && for f in log-*.txt; do tail -n 120 "$f" > "web-$f"; rm "$f"; done 2>/dev/null || true
+          cd "$GITHUB_WORKSPACE" && git fetch origin ci-logs:ci-logs 2>/dev/null || git branch ci-logs $(git hash-object -t tree /dev/null | xargs -I{} git commit-tree {} -m init)
+          git checkout ci-logs && cp /tmp/ci/* . 2>/dev/null; git add -A . && git commit -m "web logs ${{ github.sha }}" || true; git push origin ci-logs || true
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+
+  deploy:
+    needs: web
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
+
+  android:
+    needs: web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Install
+        run: npm install --no-audit --no-fund
+      - name: Build web assets for Capacitor
+        run: npm run build:android
+      - name: Add Android platform and patch
+        run: set -o pipefail; (npx cap add android && node scripts/patch-android.mjs && npx cap sync android) 2>&1 | tee /tmp/log-cap.txt
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build APK + AAB
+        working-directory: android
+        run: set -o pipefail; (chmod +x gradlew && ./gradlew assembleDebug bundleRelease --no-daemon --stacktrace) 2>&1 | tee /tmp/log-gradle.txt
+      - name: Save CI logs
+        if: always()
+        run: |
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          mkdir -p /tmp/ci; for f in /tmp/log-cap.txt /tmp/log-gradle.txt; do [ -f "$f" ] && tail -n 150 "$f" > /tmp/ci/android-$(basename $f); done
+          git fetch origin ci-logs:ci-logs 2>/dev/null || git branch ci-logs $(git hash-object -t tree /dev/null | xargs -I{} git commit-tree {} -m init)
+          git checkout -f ci-logs && cp /tmp/ci/* . 2>/dev/null; git add -A . && git commit -m "android logs ${{ github.sha }}" || true; git push origin ci-logs || true
+      - name: Publish APK/AAB as release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk engaz.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab engaz-release-unsigned.aab
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest engaz.apk engaz-release-unsigned.aab --title "إنجاز — أحدث بناء" --notes "APK تجريبي للتثبيت + AAB غير موقّع (للنشر على Google Play لازم توقيع)."
