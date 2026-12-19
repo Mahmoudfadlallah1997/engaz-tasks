@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="engaz_widget_small_desc">إنجاز — نسبة إنجاز اليوم</string>
+    <string name="engaz_widget_medium_desc">إنجاز — أهم مهام اليوم</string>
+    <string name="engaz_widget_large_desc">إنجاز — كل مهام اليوم</string>
+</resources>
