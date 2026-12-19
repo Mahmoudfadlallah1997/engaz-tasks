@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:layoutDirection="rtl"
+    android:minHeight="40dp"
+    android:orientation="horizontal"
+    android:paddingTop="3dp"
+    android:paddingBottom="3dp">
+
+    <View
+        android:id="@+id/row_bar"
+        android:layout_width="3dp"
+        android:layout_height="22dp"
+        android:layout_marginEnd="8dp"
+        android:background="#B7791F" />
+
+    <TextView
+        android:id="@+id/row_title"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:maxLines="2"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
+        android:textColor="@color/engaz_text"
+        android:textSize="14sp" />
+
+    <ImageView
+        android:id="@+id/row_check"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:contentDescription="إنجاز المهمة"
+        android:padding="3dp"
+        android:src="@drawable/engaz_check_off" />
+</LinearLayout>

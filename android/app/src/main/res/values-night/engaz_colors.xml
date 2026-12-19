@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="engaz_bg">#FF172120</color>
+    <color name="engaz_text">#FFE8EFEE</color>
+    <color name="engaz_muted">#FF93A3A1</color>
+    <color name="engaz_primary">#FF2FB5A7</color>
+    <color name="engaz_track">#FF263534</color>
+</resources>
